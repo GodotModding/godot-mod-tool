@@ -160,11 +160,11 @@ func _on_export_settings_create_new_mod_pressed() -> void:
 	create_mod.clear_mod_id_input()
 
 
-func _on_CreateMod_mod_dir_created() -> void:
-	create_mod.hide()
+func _on_CreateMod_mod_dir_created(mod_dir_name: String) -> void:
+	load_mod(mod_dir_name)
 	_update_ui()
-	manifest_editor.load_manifest()
-	manifest_editor.update_ui()
+	show_manifest_editor()
+	create_mod.hide()
 
 
 func _on_ConnectMod_pressed() -> void:

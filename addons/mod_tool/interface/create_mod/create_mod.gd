@@ -2,7 +2,9 @@
 extends Window
 
 
-signal mod_dir_created
+signal mod_dir_created(mod_dir_name: String)
+
+var creating_mod := false
 
 const DIR_NAME_DEFAULT_TEMPLATE = "default"
 const DIR_NAME_MINIMAL_TEMPLATE = "minimal"
@@ -20,76 +22,60 @@ func _ready() -> void:
 	mod_id.show_error_if_not(false)
 
 
-func add_mod() -> void:
-	# Validate mod-id
-	if not mod_tool_store.manifest_data.is_mod_id_valid(mod_tool_store.name_mod_dir, mod_tool_store.name_mod_dir, "", true):
-		ModToolUtils.output_error('Invalid name or namespace: "%s". You may only use letters, numbers, underscores and at least 3 characters for each.' % mod_tool_store.name_mod_dir)
-		return
+func add_mod(new_mod_id: String) -> bool:
+	# Keep the currently connected mod until the new one has been saved.
+	if not mod_tool_store.manifest_data.is_mod_id_valid(new_mod_id, new_mod_id, "", true):
+		ModToolUtils.output_error('Invalid name or namespace: "%s". You may only use letters, numbers, underscores and at least 3 characters for each.' % new_mod_id)
+		return false
 
-	# Check if mod dir exists
-	if not _ModLoaderFile.dir_exists(mod_tool_store.path_mod_dir):
-		# If not - create it
-		var success := ModToolUtils.make_dir_recursive(mod_tool_store.path_mod_dir)
-		if not success:
-			return
+	var new_mod_path := "res://mods-unpacked/".path_join(new_mod_id)
+	if _ModLoaderFile.dir_exists(new_mod_path):
+		ModToolUtils.output_error("Mod directory at %s already exists." % new_mod_path)
+		return false
+	if not ModToolUtils.make_dir_recursive(new_mod_path):
+		return false
 
-		# Get Template files
-		var template_paths := ModToolUtils.get_flat_view_dict(mod_tool_store.path_current_template_dir, "", [], false, true)
+	var template_dir := mod_tool_store.path_current_template_dir
+	var template_paths := ModToolUtils.get_flat_view_dict(template_dir, "", [], false, true)
+	for path in template_paths:
+		var template_local_path := path.trim_prefix(template_dir) as String
+		if _ModLoaderFile.file_exists(path):
+			ModToolUtils.file_copy(path, new_mod_path.path_join(template_local_path))
+		else:
+			ModToolUtils.make_dir_recursive(new_mod_path.path_join(template_local_path))
 
-		# Copy current selected template dir files and folders to res://mods-unpacked
-		for path in template_paths:
-			var template_local_path := path.trim_prefix(mod_tool_store.path_current_template_dir) as String
-			if _ModLoaderFile.file_exists(path):
-				ModToolUtils.file_copy(path, mod_tool_store.path_mod_dir.path_join(template_local_path))
-			else:
-				ModToolUtils.make_dir_recursive(mod_tool_store.path_mod_dir.path_join(template_local_path))
+	var manifest_path := new_mod_path.path_join("manifest.json")
+	var manifest := _ModLoaderFile.get_json_as_dict(manifest_path)
+	if manifest.is_empty():
+		ModToolUtils.output_error("Could not load the template manifest at %s." % manifest_path)
+		return false
 
-		# Update FileSystem
-		mod_tool_store.editor_file_system.scan()
-		# Wait for the scan to finish
-		await mod_tool_store.editor_file_system.filesystem_changed
+	var id_parts := new_mod_id.split("-")
+	manifest.namespace = id_parts[0]
+	manifest.name = id_parts[1]
+	if not ModToolUtils.save_to_manifest_json(ModManifest.new(manifest, new_mod_path), manifest_path):
+		return false
 
-		# Navigate to the new mod dir in the FileSystem pannel
-		EditorInterface.get_file_system_dock().navigate_to_path(mod_tool_store.path_mod_dir.path_join("mod_main.gd"))
+	mod_tool_store.editor_file_system.scan()
+	await mod_tool_store.editor_file_system.filesystem_changed
 
-		# Output info
-		ModToolUtils.output_info("Added base mod files to " + mod_tool_store.path_mod_dir)
+	var script_path := new_mod_path.path_join("mod_main.gd")
+	var mod_main_script := load(script_path) as GDScript
+	if not mod_main_script:
+		ModToolUtils.output_error("Could not load the template script at %s." % script_path)
+		return false
 
-		# Replace the mod ID in mod_main.gd with the specified one
-		# However, keep comments mentioning "(AuthorName-ModName)"
-		var mod_main_script: GDScript = load(mod_tool_store.path_mod_dir.path_join("mod_main.gd"))
-		mod_main_script.source_code = mod_main_script.source_code.replace('"AuthorName-ModName', '"%s' % mod_tool_store.name_mod_dir)
-		mod_main_script.source_code = mod_main_script.source_code.replace('/AuthorName-ModName', '/%s' % mod_tool_store.name_mod_dir)
-		ResourceSaver.save(mod_main_script, mod_main_script.resource_path)
+	mod_main_script.source_code = mod_main_script.source_code.replace('"AuthorName-ModName', '"%s' % new_mod_id)
+	mod_main_script.source_code = mod_main_script.source_code.replace('/AuthorName-ModName', '/%s' % new_mod_id)
+	if ResourceSaver.save(mod_main_script, script_path) != OK:
+		ModToolUtils.output_error("Could not save the new mod script at %s." % script_path)
+		return false
 
-		# Open mod_main.gd in the code editor
-		EditorInterface.edit_script(mod_main_script)
-		EditorInterface.set_main_screen_editor("Script")
-
-		# Split the new mod id
-		var name_mod_dir_split: Array = mod_tool_store.name_mod_dir.split("-")
-
-		# Update the namespace in the manifest
-		mod_tool_store.manifest_data.mod_namespace = name_mod_dir_split[0]
-
-		# Update the mod name in the manifest
-		mod_tool_store.manifest_data.name = name_mod_dir_split[1]
-
-		# Update manifest editor ui
-		mod_tool_store.editor_plugin.tools_panel.manifest_editor.update_ui()
-
-		# Open manifest editor
-		mod_tool_store.editor_plugin.tools_panel.show_manifest_editor()
-
-		# Save the manifest
-		mod_tool_store.editor_plugin.tools_panel.manifest_editor.save_manifest()
-
-	else:
-		# If so - show error and ask if user wants to connect with the mod instead
-		ModToolUtils.output_error("Mod directory at %s already exists." % mod_tool_store.path_mod_dir)
-		# TODO: Ask user to connect with the mod instead
-		return
-
+	EditorInterface.get_file_system_dock().navigate_to_path(script_path)
+	EditorInterface.edit_script(mod_main_script)
+	EditorInterface.set_main_screen_editor("Script")
+	ModToolUtils.output_info("Added base mod files to " + new_mod_path)
+	return true
 
 func clear_mod_id_input() -> void:
 	mod_id.input_text = ""
@@ -132,12 +118,18 @@ func _on_ModName_value_changed(new_value: String, input_node: ModToolInterfaceIn
 
 func _on_ModId_value_changed(new_value: String, input_node: ModToolInterfaceInputString) -> void:
 	input_node.validate(mod_tool_store.manifest_data.is_mod_id_valid(new_value, new_value, "", true))
-	mod_tool_store.name_mod_dir = new_value
 
 
 func _on_btn_create_mod_pressed() -> void:
-	add_mod()
-	emit_signal("mod_dir_created")
+	if creating_mod:
+		return
+
+	creating_mod = true
+	var new_mod_id := mod_id.get_input_value()
+	var success := await add_mod(new_mod_id)
+	creating_mod = false
+	if success:
+		mod_dir_created.emit(new_mod_id)
 
 
 func _on_CreateMod_about_to_show() -> void:
