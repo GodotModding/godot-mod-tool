@@ -124,6 +124,7 @@ func save_store() -> void:
 	var file := FileAccess.open(PATH_SAVE_FILE, FileAccess.WRITE)
 	if not file:
 		ModToolUtils.output_error(str(FileAccess.get_open_error()))
+		return
 	file.store_string(JSON.stringify(save_data))
 	file.close()
 

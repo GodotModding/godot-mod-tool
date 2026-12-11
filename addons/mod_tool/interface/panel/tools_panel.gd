@@ -134,6 +134,7 @@ func load_mod(name_mod_dir: String) -> void:
 
 	# TODO: Load Mod Config if existing
 
+	mod_tool_store.save_store()
 	ModToolUtils.output_info("Mod \"%s\" loaded." % name_mod_dir)
 
 
@@ -187,6 +188,7 @@ func _on_ButtonExportPath_pressed() -> void:
 
 func _on_FileDialog_dir_selected(dir: String) -> void:
 	mod_tool_store.path_export_dir = dir
+	mod_tool_store.save_store()
 	export_path.input_text = dir
 	file_dialog.hide()
 
