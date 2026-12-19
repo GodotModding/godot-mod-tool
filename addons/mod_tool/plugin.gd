@@ -9,7 +9,7 @@ var context_menu_file_system
 func _enter_tree() -> void:
 	mod_tool_store = preload("res://addons/mod_tool/global/store.gd").new() as ModToolStore
 	mod_tool_store.name = "ModToolStore"
-	get_tree().root.call_deferred("add_child", mod_tool_store, true)
+	get_tree().root.add_child(mod_tool_store, true)
 
 	tools_dock = EditorDock.new()
 	tools_dock.title = "Mod Tools"

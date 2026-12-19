@@ -31,8 +31,6 @@ func _ready() -> void:
 
 	get_log_nodes()
 
-	manifest_editor.mod_tool_store = mod_tool_store
-
 	if mod_tool_store:
 		if mod_tool_store.is_hook_generation_done:
 			button_add_hooks.hide()

@@ -4,7 +4,7 @@ extends PanelContainer
 
 var input_fields := []
 
-@onready var mod_tool_store: ModToolStore
+@onready var mod_tool_store: ModToolStore = get_tree().root.get_node_or_null("ModToolStore")
 @onready var manifest_input_vbox := $"%InputVBox"
 @onready var input_incompatibilities: ModToolInterfaceInputString = $"%Incompatibilities"
 @onready var input_dependencies: ModToolInterfaceInputString = $"%Dependencies"
