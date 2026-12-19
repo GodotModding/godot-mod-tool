@@ -7,7 +7,7 @@ signal mod_dir_created
 const DIR_NAME_DEFAULT_TEMPLATE = "default"
 const DIR_NAME_MINIMAL_TEMPLATE = "minimal"
 
-@onready var mod_tool_store: ModToolStore = get_node_or_null("/root/ModToolStore")
+@onready var mod_tool_store: ModToolStore = get_tree().root.get_node_or_null("ModToolStore")
 @onready var mod_namespace: ModToolInterfaceInputString = $"%Namespace"
 @onready var mod_name: ModToolInterfaceInputString = $"%ModName"
 @onready var mod_id: ModToolInterfaceInputString = $"%ModId"
