@@ -31,6 +31,8 @@ func _ready() -> void:
 
 	get_log_nodes()
 
+	manifest_editor.mod_tool_store = mod_tool_store
+
 	if mod_tool_store:
 		if mod_tool_store.is_hook_generation_done:
 			button_add_hooks.hide()
@@ -65,8 +67,8 @@ func get_log_nodes() -> void:
 		log_richtext_label = editor_log.get_child(1) as RichTextLabel
 
 	# The button hbox should be last, but here it is second from last for some reason
-	var dock_tool_button_bar: HBoxContainer = get_parent().get_child(get_parent().get_child_count() -2)
-	log_dock_button = dock_tool_button_bar.get_child(0).get_child(0)
+	#var dock_tool_button_bar: HBoxContainer = get_parent().get_child(get_parent().get_child_count() -2)
+	#log_dock_button = dock_tool_button_bar.get_child(0).get_child(0)
 
 
 # Removes the last error line from the output console as if nothing happened
